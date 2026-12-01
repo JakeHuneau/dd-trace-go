@@ -3,8 +3,8 @@
 // This product includes software developed at Datadog (https://www.datadoghq.com/).
 // Copyright 2016 Datadog, Inc.
 
-// Package profiler periodically collects and sends profiles to the Datadog API.
-// Use Start to start the profiler.
+// Package profiler periodically collects and sends Go runtime profiles. Use
+// Start to start the profiler. The Datadog upload format is the default.
 package profiler
 
 /*
@@ -34,7 +34,7 @@ The Go profiler client library works as follows:
 	  of profiles or for p.exit to be closed. Upon receiving a batch, the
 	  upload loop calls an upload function. This function constructs the
 	  message containing the profiles and metadata, and attempts to upload it
-	  to the agent's profile proxy. This will be retried several times.
+	  to the configured endpoint. Retryable errors reuse the encoded message.
 
 The code is laid out in the following files:
 
@@ -50,6 +50,14 @@ The code is laid out in the following files:
 	* upload.go: implements uploading a batch of profiles to our agent's
 	  backend proxy, including bundling them together in the required
 	  multi-part form layout and adding required metadata such as tags.
+	* otlp_upload.go and otlp_resource.go: implement the experimental OTLP/HTTP
+	  upload path and its resource attributes. Collection and retries are shared
+	  with the native exporter.
+	* internal/pprof2otlp: converts runtime profiles to OTLP. It reuses gzip
+	  state across uploads, indexes pprof metadata with pproflite, and shares
+	  reachable stack and symbol entries across the profiles in a batch.
+	* internal/otlplite: encodes the OTLP profiles request directly as protobuf.
+	* internal/otlp: decodes OTLP profiles export responses.
 	* options.go: implements configuration logic, including default values
 	  and functional options which are passed to profiler.Start.
 	* telemetry.go: sends an instrumentation telemetry message containing
